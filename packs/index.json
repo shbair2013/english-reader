@@ -1,0 +1,98 @@
+{
+ "1": {
+  "pages": 30,
+  "min": 56,
+  "en_mb": 10.3,
+  "all_mb": 13.6,
+  "full_zip": "u1_full.zip",
+  "en_zip": "u1_en.zip"
+ },
+ "2": {
+  "pages": 30,
+  "min": 55,
+  "en_mb": 10.0,
+  "all_mb": 13.2,
+  "full_zip": "u2_full.zip",
+  "en_zip": "u2_en.zip"
+ },
+ "3": {
+  "pages": 30,
+  "min": 55,
+  "en_mb": 10.2,
+  "all_mb": 13.4,
+  "full_zip": "u3_full.zip",
+  "en_zip": "u3_en.zip"
+ },
+ "4": {
+  "pages": 30,
+  "min": 54,
+  "en_mb": 9.8,
+  "all_mb": 12.9,
+  "full_zip": "u4_full.zip",
+  "en_zip": "u4_en.zip"
+ },
+ "5": {
+  "pages": 30,
+  "min": 54,
+  "en_mb": 9.7,
+  "all_mb": 12.9,
+  "full_zip": "u5_full.zip",
+  "en_zip": "u5_en.zip"
+ },
+ "6": {
+  "pages": 30,
+  "min": 53,
+  "en_mb": 9.6,
+  "all_mb": 12.7,
+  "full_zip": "u6_full.zip",
+  "en_zip": "u6_en.zip"
+ },
+ "7": {
+  "pages": 30,
+  "min": 53,
+  "en_mb": 9.7,
+  "all_mb": 12.7,
+  "full_zip": "u7_full.zip",
+  "en_zip": "u7_en.zip"
+ },
+ "8": {
+  "pages": 30,
+  "min": 52,
+  "en_mb": 9.4,
+  "all_mb": 12.4,
+  "full_zip": "u8_full.zip",
+  "en_zip": "u8_en.zip"
+ },
+ "9": {
+  "pages": 30,
+  "min": 51,
+  "en_mb": 9.3,
+  "all_mb": 12.3,
+  "full_zip": "u9_full.zip",
+  "en_zip": "u9_en.zip"
+ },
+ "10": {
+  "pages": 30,
+  "min": 51,
+  "en_mb": 9.3,
+  "all_mb": 12.4,
+  "full_zip": "u10_full.zip",
+  "en_zip": "u10_en.zip"
+ },
+ "11": {
+  "pages": 30,
+  "min": 51,
+  "en_mb": 9.4,
+  "all_mb": 12.4,
+  "full_zip": "u11_full.zip",
+  "en_zip": "u11_en.zip"
+ },
+ "12": {
+  "pages": 30,
+  "min": 51,
+  "en_mb": 9.4,
+  "all_mb": 12.3,
+  "full_zip": "u12_full.zip",
+  "en_zip": "u12_en.zip"
+ }
+}
