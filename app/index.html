@@ -19,60 +19,98 @@ header h1{margin:0;font-size:24px}header p{margin:4px 0 0;opacity:.85;font-size:
 .back{background:none;border:0;color:var(--g);font-size:16px;margin-bottom:10px}
 .mode{display:flex;gap:6px;margin:0 0 12px}.mode button{flex:1;border:0;border-radius:12px;padding:9px 4px;font-size:13px;background:#e3ddd0;color:#5b5b50}.mode .on{background:var(--g);color:#fff}
 .ar{direction:rtl;background:#eaf3ef;border-radius:16px;padding:14px;margin-top:12px;font-size:18px;line-height:1.8}
-.terms{margin-top:14px;background:var(--c);border-radius:16px;padding:12px 16px}.terms div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}
+.pt{display:flex;align-items:center;gap:8px;margin:6px 0}.pt span{flex:1;font-size:13px}.pt button{width:auto;margin:0;padding:8px 10px;font-size:13px}.tgl{margin:12px 16px 0;font-size:14px;display:flex;gap:8px;align-items:center}.dl{display:none;margin:12px 0;padding:12px;border-radius:14px;background:#fff7e0;font-size:14px}.dl button{border:0;border-radius:10px;padding:8px 12px;background:var(--g);color:#fff;margin-top:6px}.terms{margin-top:14px;background:var(--c);border-radius:16px;padding:12px 16px}.terms div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}
 </style></head><body>
 <header><h1>English Reader</h1><p>Listen to every page, slowly, in American English</p></header>
 <div id="msg"></div>
-<div id="home" class="grid"></div>
+<label class="tgl"><input type="checkbox" id="arq"> Also download the Arabic audio (adds about 30%)</label><div id="home" class="grid"></div>
 <div id="pg"><button class="back" onclick="home()">‹ All units</button><h3 id="ut"></h3><div class="mode" id="md"></div><div class="card" id="tx"></div>
 <div class="ctl"><button onclick="step(-1)">⏮</button><button class="play" id="pl" onclick="tog()">▶</button><button onclick="step(1)">⏭</button></div>
-<div class="sp" id="sp"></div><div class="ar" id="ax"></div><div class="terms" id="tm"></div><p style="text-align:center;color:#6b7a75" id="pn"></p><audio id="au"></audio></div>
-<script src="config.js"></script><script src="jszip.min.js"></script>
+<div class="sp" id="sp"></div><div class="ar" id="ax"></div><div class="terms" id="tm"></div><p style="text-align:center;color:#6b7a75" id="pn"></p><div class="dl" id="dl"></div><audio id="au"></audio></div>
+<script src="config.js"></script>
 <script>
 const BASE=(APP_CONFIG.PACK_BASE_URL.endsWith('/')?APP_CONFIG.PACK_BASE_URL:APP_CONFIG.PACK_BASE_URL+'/');
-const SP=[.8,1,1.25];let rate=1,mode='both',trk='en',cur=null,i=0,IDX={},prog={};
-const H=document.getElementById('home'),au=document.getElementById('au'),msg=document.getElementById('msg');
+const SP=[.8,1,1.25],PART=10;let rate=1,mode='en',trk='en',cur=null,curN=0,i=0,IDX={},have=new Set(),act={};
+const H=document.getElementById('home'),au=document.getElementById('au'),msg=document.getElementById('msg'),arq=document.getElementById('arq'),dl=document.getElementById('dl');
+arq.checked=localStorage.getItem('ar')=='1';arq.onchange=()=>{localStorage.setItem('ar',arq.checked?'1':'0');draw()};
 function err(t){msg.textContent=t;msg.style.display=t?'block':'none'}
 const db=new Promise((ok,no)=>{const r=indexedDB.open('reader',1);r.onupgradeneeded=()=>{r.result.createObjectStore('f');r.result.createObjectStore('u')};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-async function tx(st,mode_,fn){const d=await db;return new Promise((ok,no)=>{const t=d.transaction(st,mode_),s=t.objectStore(st);const r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})}
-const put=(st,k,v)=>tx(st,'readwrite',s=>s.put(v,k)),get_=(st,k)=>tx(st,'readonly',s=>s.get(k)),del=(st,k)=>tx(st,'readwrite',s=>s.delete(k));
-async function unitInfo(n){return get_('u',n)}
-async function draw(){
- try{IDX=await (await fetch(BASE+'index.json',{cache:'no-cache'})).json();err('')}catch(e){err('Cannot reach the pack server. Check your internet. Downloaded units still play.')}
- H.innerHTML='';
- for(let n=1;n<=12;n++){const info=await unitInfo(n),x=IDX[n],d=document.createElement('div');d.className='u';const p=prog[n];
-  let html=`<b>${n}</b><small>Unit ${n}${x?` · ${x.pages} pages · ${x.min} min`:''}</small><div class="bar"><i style="width:${info?100:(p||0)}%"></i></div>`;
-  if(p!=null&&!info)html+=`<button class="off">Downloading ${p}%</button>`;
-  else if(info)html+=`<button onclick="open_(${n})">▶ Play${info.ar?'':' (English)'}</button><button class="del" onclick="remove(${n})">Delete from phone</button>`;
-  else if(x)html+=`<button onclick="get(${n},1)">⬇ English + Arabic (${x.all_mb} MB)</button><button class="alt" onclick="get(${n},0)">⬇ English only (${x.en_mb} MB)</button>`;
-  else html+=`<button class="off">Not available yet</button>`;
+async function tx(st,m,fn){const d=await db;return new Promise((ok,no)=>{const t=d.transaction(st,m),s=t.objectStore(st);const r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})}
+const put=(k,v)=>tx('f','readwrite',s=>s.put(v,k)),getf=k=>tx('f','readonly',s=>s.get(k));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function loadHave(){const ks=await tx('f','readonly',s=>s.getAllKeys());have=new Set(ks)}
+async function loadIndex(){
+ try{const c=new AbortController();const t=setTimeout(()=>c.abort(),20000);const r=await fetch(BASE+'index.json',{cache:'no-cache',signal:c.signal});clearTimeout(t);if(!r.ok)throw 0;IDX=await r.json();localStorage.setItem('idx',JSON.stringify(IDX));err('')}
+ catch(e){const c=localStorage.getItem('idx');if(c)IDX=JSON.parse(c);err('Cannot reach the pack server. Check your internet. Downloaded parts still play.')}
+}
+const key=(n,p,t)=>`${n}/p${p}_${t}.mp3`;
+function partPages(n,k){const x=IDX[n];const a=k*PART+1,b=Math.min(x.pages,(k+1)*PART);return[a,b]}
+function partDone(n,k,ar){const[a,b]=partPages(n,k),x=IDX[n];for(let p=a;p<=b;p++){if(!have.has(key(n,p,'en')))return false;if(ar&&x.ar[p-1]&&!have.has(key(n,p,'ar')))return false}return true}
+function partBytes(n,k,ar){const[a,b]=partPages(n,k),x=IDX[n];let s=0;for(let p=a;p<=b;p++){s+=x.en[p-1];if(ar)s+=x.ar[p-1]||0}return s}
+const mb=b=>(b/1e6).toFixed(1);
+function draw(){
+ H.innerHTML='';const ar=arq.checked;
+ for(let n=1;n<=12;n++){const x=IDX[n],d=document.createElement('div');d.className='u';d.style.gridColumn='1 / -1';
+  if(!x){d.innerHTML=`<b>${n}</b><small>Unit ${n} · not available yet</small>`;H.appendChild(d);continue}
+  const parts=Math.ceil(x.pages/PART);let doneAny=false;
+  let html=`<b>${n}</b><small>Unit ${n} · ${x.pages} pages · ${x.min} min</small>`;
+  for(let k=0;k<parts;k++){const[a,b]=partPages(n,k),A=act[n+'.'+k],ok=partDone(n,k,ar);if(ok||partDone(n,k,false))doneAny=true;
+   let r=`<div class="pt"><span>Pages ${a}-${b}</span>`;
+   if(A){const q=Math.min(100,Math.round(A.got/A.total*100));r+=`<span>${A.note||q+'%'} · ${A.files}/${A.count}</span><button class="alt" onclick="stop('${n}.${k}')">Pause</button></div><div class="bar"><i style="width:${q}%"></i></div>`}
+   else if(ok)r+=`<span>✓ On phone</span><button class="alt" onclick="remove(${n},${k})">Delete</button></div>`;
+   else if(partDone(n,k,false)&&ar)r+=`<span>English on phone</span><button onclick="getPart(${n},${k})">⬇ Arabic (${mb(partBytes(n,k,1)-partBytes(n,k,0))} MB)</button></div>`;
+   else r+=`<button onclick="getPart(${n},${k})">⬇ Download (${mb(partBytes(n,k,ar))} MB)</button></div>`;
+   html+=r}
+  if(doneAny)html+=`<button style="margin-top:8px" onclick="open_(${n})">▶ Open unit ${n}</button>`;
   d.innerHTML=html;H.appendChild(d)}
 }
-async function get(n,ar){
- const x=IDX[n];const url=BASE+(ar?x.full_zip:x.en_zip);prog[n]=0;draw();
- try{const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
-  const total=+r.headers.get('content-length')||(ar?x.all_mb:x.en_mb)*1e6;const rd=r.body.getReader();const parts=[];let got=0;
-  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;const q=Math.min(99,Math.round(got/total*100));if(q!=prog[n]){prog[n]=q;draw()}}
-  const z=await JSZip.loadAsync(new Blob(parts));
-  for(const name of Object.keys(z.files)){const f=z.files[name];if(f.dir)continue;const base=name.split('/').pop();await put('f',`${n}/${base}`,await f.async('blob'))}
-  await put('u',n,{ar:!!ar,at:Date.now()});
- }catch(e){err('Download failed: '+e.message+'. Check the pack address in config.js and your internet.')}
- delete prog[n];draw()}
-async function remove(n){const d=await db;await new Promise(ok=>{const t=d.transaction('f','readwrite'),s=t.objectStore('f');s.openCursor().onsuccess=e=>{const c=e.target.result;if(c){if(String(c.key).startsWith(n+'/'))c.delete();c.continue()}};t.oncomplete=ok});await del('u',n);draw()}
-async function open_(n){const b=await get_('f',`${n}/manifest.json`);cur=JSON.parse(await b.text());cur.info=await unitInfo(n);
- if(!cur.info.ar&&mode!='en')mode='en';buildMode();i=0;home(1);show()}
-function home(x){document.getElementById('home').style.display=x?'none':'grid';document.getElementById('pg').style.display=x?'block':'none';if(!x){au.pause();pl.textContent='▶';draw()}}
-async function setSrc(){const p=cur.pages[i],f=trk=='ar'?p.ar:p.en;const b=await get_('f',`${cur.unit}/${f}`);if(au.dataset.u)URL.revokeObjectURL(au.dataset.u);const u=URL.createObjectURL(b);au.dataset.u=u;au.src=u;au.playbackRate=trk=='ar'?1:rate;
- au.onended=()=>{if(mode=='both'&&trk=='en'){trk='ar';setTimeout(async()=>{await setSrc();au.play()},800)}else pl.textContent='▶'}}
+function stop(id){const A=act[id];if(A){A.stop=true;A.ctl&&A.ctl.abort()}}
+async function fetchFile(url,size,A){
+ let buf=[],got=0,tries=0;
+ while(true){
+  if(A.stop)throw new Error('paused');
+  const c=new AbortController();A.ctl=c;let timer;const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>c.abort(),25000)};
+  try{arm();const r=await fetch(url,{headers:got?{Range:'bytes='+got+'-'}:{},signal:c.signal,cache:'no-store'});
+   if(!(r.status==200||r.status==206))throw new Error('HTTP '+r.status);
+   if(r.status==200&&got){buf=[];A.got-=got;got=0}
+   const rd=r.body.getReader();
+   for(;;){arm();const{done,value}=await rd.read();if(done)break;buf.push(value);got+=value.length;A.got+=value.length;A.dirty=1}
+   clearTimeout(timer);
+   if(size&&got!=size)throw new Error('short');
+   return new Blob(buf,{type:'audio/mpeg'});
+  }catch(e){clearTimeout(timer);if(A.stop)throw new Error('paused');
+   if(++tries>8)throw e;A.note='Retrying…';await sleep(Math.min(8000,800*tries))}
+ }}
+async function getPart(n,k){
+ const id=n+'.'+k;if(act[id])return;const x=IDX[n],ar=arq.checked,[a,b]=partPages(n,k);
+ const todo=[];for(let p=a;p<=b;p++){if(!have.has(key(n,p,'en')))todo.push([p,'en',x.en[p-1]]);if(ar&&x.ar[p-1]&&!have.has(key(n,p,'ar')))todo.push([p,'ar',x.ar[p-1]])}
+ const A=act[id]={got:0,total:todo.reduce((s,t)=>s+t[2],0)||1,files:0,count:todo.length,stop:false};
+ const tick=setInterval(()=>{if(A.dirty){A.dirty=0;A.note='';draw()}},400);draw();
+ try{
+  if(!have.has(`${n}/manifest.json`)){const r=await fetch(BASE+`u${n}/manifest.json`,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);await put(`${n}/manifest.json`,await r.blob());have.add(`${n}/manifest.json`)}
+  err('');
+  for(const[p,t,sz]of todo){const bl=await fetchFile(BASE+`u${n}/p${p}_${t}.mp3`,sz,A);await put(key(n,p,t),bl);have.add(key(n,p,t));A.files++;draw();if(cur&&curN==n)refreshDl()}
+ }catch(e){if(e.message!='paused')err('Download stopped: '+e.message+'. Tap Download again, it continues where it left off.')}
+ clearInterval(tick);delete act[id];draw();if(cur&&curN==n)refreshDl()}
+async function remove(n,k){const x=IDX[n],[a,b]=partPages(n,k);for(let p=a;p<=b;p++)for(const t of['en','ar']){await tx('f','readwrite',s=>s.delete(key(n,p,t)));have.delete(key(n,p,t))}draw()}
+async function open_(n){const b=await getf(`${n}/manifest.json`);if(!b){await getPart(n,0);return}cur=JSON.parse(await b.text());curN=n;mode='en';buildMode();i=0;for(let k=0;k<Math.ceil(cur.pages.length/PART);k++)if(partDone(n,k,false)){i=k*PART;break}home(1);show()}
+function home(x){document.getElementById('home').style.display=x?'none':'grid';document.querySelector('.tgl').style.display=x?'none':'flex';document.getElementById('pg').style.display=x?'block':'none';if(!x){au.pause();pl.textContent='▶';draw()}}
+const hasAr=p=>have.has(key(curN,p+1,'ar'));
+function refreshDl(){const k=Math.floor(i/PART),ok=have.has(key(curN,i+1,'en'));const A=act[curN+'.'+k];
+ dl.style.display=ok?'none':'block';
+ if(!ok)dl.innerHTML=A?'Downloading this part… '+Math.round(A.got/A.total*100)+'%':`This part is not on the phone yet.<br><button onclick="getPart(${curN},${k})">⬇ Download pages ${k*PART+1}-${Math.min(cur.pages.length,(k+1)*PART)}</button>`;
+ if(ok&&au.dataset.p!=String(i)+trk)setSrc();buildMode()}
+async function setSrc(){const f=key(curN,i+1,trk=='ar'?'ar':'en');const b=await getf(f);au.dataset.p=String(i)+trk;if(au.dataset.u)URL.revokeObjectURL(au.dataset.u);if(!b){au.removeAttribute('src');return}const u=URL.createObjectURL(b);au.dataset.u=u;au.src=u;au.playbackRate=trk=='ar'?1:rate;
+ au.onended=()=>{if(mode=='both'&&trk=='en'&&hasAr(i)){trk='ar';setTimeout(async()=>{await setSrc();au.play()},800)}else pl.textContent='▶'}}
 function show(){const p=cur.pages[i];document.getElementById('ut').textContent=cur.title;document.getElementById('tx').textContent=p.text;
- document.getElementById('pn').textContent=`Page ${i+1} of ${cur.pages.length}`;const ax=document.getElementById('ax');ax.textContent=p.ar_text;ax.style.display=mode!='en'&&cur.info.ar?'block':'none';
+ document.getElementById('pn').textContent=`Page ${i+1} of ${cur.pages.length}`;const ax=document.getElementById('ax');ax.textContent=p.ar_text;ax.style.display=mode!='en'?'block':'none';
  document.getElementById('tm').innerHTML='<b>Key terms to memorize</b>'+(cur.terms||[]).map(t=>`<div><span>${t.en}</span><span dir="rtl">${t.ar}</span></div>`).join('');
- trk=mode=='ar'?'ar':'en';pl.textContent='▶';setSrc()}
-function tog(){if(au.paused){au.playbackRate=trk=='ar'?1:rate;au.play();pl.textContent='⏸'}else{au.pause();pl.textContent='▶'}}
-function step(d){i=Math.max(0,Math.min(cur.pages.length-1,i+d));au.pause();show()}
+ trk=mode=='ar'&&hasAr(i)?'ar':'en';pl.textContent='▶';au.pause();au.dataset.p='';setSrc();refreshDl()}
+function tog(){if(!au.src){refreshDl();return}if(au.paused){au.playbackRate=trk=='ar'?1:rate;au.play();pl.textContent='⏸'}else{au.pause();pl.textContent='▶'}}
+function step(d){i=Math.max(0,Math.min(cur.pages.length-1,i+d));show()}
 const sp=document.getElementById('sp');SP.forEach(r=>{const b=document.createElement('button');b.textContent=r+'x';b.className=r==rate?'on':'';b.onclick=()=>{rate=r;if(trk=='en')au.playbackRate=r;[...sp.children].forEach(x=>x.className='');b.className='on'};sp.appendChild(b)});
 const md=document.getElementById('md');
-function buildMode(){md.innerHTML='';const opts=cur.info.ar?[['en','English only'],['both','English + Arabic'],['ar','Arabic only']]:[['en','English only']];
- opts.forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.className=k==mode?'on':'';b.onclick=()=>{mode=k;[...md.children].forEach(x=>x.className='');b.className='on';au.pause();show()};md.appendChild(b)})}
-draw();
+function buildMode(){md.innerHTML='';const any=cur&&cur.pages.some((_,j)=>hasAr(j));const opts=any?[['en','English only'],['both','English + Arabic'],['ar','Arabic only']]:[['en','English only']];if(!any)mode='en';
+ opts.forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.className=k==mode?'on':'';b.onclick=()=>{mode=k;au.pause();show()};md.appendChild(b)})}
+(async()=>{await loadHave();await loadIndex();draw()})();
 </script></body></html>

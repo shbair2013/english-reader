@@ -1,3 +1,3 @@
 # English Reader
 
-Audio packs and web app. The Android app loads packs from this site (GitHub Pages).
+Web app and audio packs. Packs are per-page mp3 files in packs/uN/, listed in packs/index.json (parts of 10 pages are downloaded on demand).
