@@ -24,7 +24,7 @@ header h1{margin:0;font-size:24px}header p{margin:4px 0 0;opacity:.85;font-size:
 <header><h1>English Reader</h1><p>Listen to every page, slowly, in American English</p></header>
 <div id="msg"></div>
 <label class="tgl"><input type="checkbox" id="arq"> Also download the Arabic audio (adds about 30%)</label><div id="home" class="grid"></div>
-<div id="pg"><button class="back" onclick="home()">‹ All units</button><h3 id="ut"></h3><div class="mode" id="md"></div><div class="card" id="tx"></div>
+<div id="pg"><button class="back" onclick="goBack()">‹ All units</button><h3 id="ut"></h3><div class="mode" id="md"></div><div class="card" id="tx"></div>
 <div class="ctl"><button onclick="step(-1)">⏮</button><button class="play" id="pl" onclick="tog()">▶</button><button onclick="step(1)">⏭</button></div>
 <div class="sp" id="sp"></div><div class="ar" id="ax"></div><div class="terms" id="tm"></div><p style="text-align:center;color:#6b7a75" id="pn"></p><div class="dl" id="dl"></div><audio id="au"></audio></div>
 <script src="config.js"></script>
@@ -113,4 +113,12 @@ const md=document.getElementById('md');
 function buildMode(){md.innerHTML='';const any=cur&&cur.pages.some((_,j)=>hasAr(j));const opts=any?[['en','English only'],['both','English + Arabic'],['ar','Arabic only']]:[['en','English only']];if(!any)mode='en';
  opts.forEach(([k,l])=>{const b=document.createElement('button');b.textContent=l;b.className=k==mode?'on':'';b.onclick=()=>{mode=k;au.pause();show()};md.appendChild(b)})}
 (async()=>{await loadHave();await loadIndex();draw()})();
-</script></body></html>
+</script>
+<script>
+/* Back navigation: opening a unit pushes a history entry, so the system Back button returns to the unit list first and only leaves the app from the list. */
+const _home=home;
+home=function(x){if(x&&!(history.state&&history.state.reader))history.pushState({reader:1},'');return _home(x)};
+function goBack(){if(history.state&&history.state.reader)history.back();else _home(0)}
+addEventListener('popstate',()=>_home(0));
+</script>
+</body></html>
