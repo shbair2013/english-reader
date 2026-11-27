@@ -20,13 +20,20 @@ header h1{margin:0;font-size:24px}header p{margin:4px 0 0;opacity:.85;font-size:
 .mode{display:flex;gap:6px;margin:0 0 12px}.mode button{flex:1;border:0;border-radius:12px;padding:9px 4px;font-size:13px;background:#e3ddd0;color:#5b5b50}.mode .on{background:var(--g);color:#fff}
 .ar{direction:rtl;background:#eaf3ef;border-radius:16px;padding:14px;margin-top:12px;font-size:18px;line-height:1.8}
 .pt{display:flex;align-items:center;gap:8px;margin:6px 0}.pt span{flex:1;font-size:13px}.pt button{width:auto;margin:0;padding:8px 10px;font-size:13px}.tgl{margin:12px 16px 0;font-size:14px;display:flex;gap:8px;align-items:center}.dl{display:none;margin:12px 0;padding:12px;border-radius:14px;background:#fff7e0;font-size:14px}.dl button{border:0;border-radius:10px;padding:8px 12px;background:var(--g);color:#fff;margin-top:6px}.terms{margin-top:14px;background:var(--c);border-radius:16px;padding:12px 16px}.terms div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee}
+
+#tx{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#tx .w{border-radius:4px;-webkit-tap-highlight-color:transparent}#tx .w.on{background:#bfe6d8}
+#lk{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px #0003;padding:16px 18px 20px;display:none;z-index:50}
+#lk .r{display:flex;align-items:center;gap:10px}#lk .en{font-size:22px;font-weight:700;color:#1f6f5c;flex:1;direction:ltr}
+#lk button{border:0;background:#eaf3ef;color:#1f6f5c;border-radius:50%;width:44px;height:44px;font-size:20px}#lk .x{background:none;color:#6b7a75;width:32px;font-size:22px}
+#lk .am{direction:rtl;font-size:24px;line-height:1.6;margin-top:8px;color:#23302c}#lk .sr{font-size:12px;color:#6b7a75;margin-top:6px}
 </style></head><body>
 <header><h1>English for Social Work</h1><p>Listen to every page, slowly, in American English</p></header>
 <div id="msg"></div>
 <label class="tgl"><input type="checkbox" id="arq"> Also download the Arabic audio (adds about 30%)</label><div id="home" class="grid"></div>
 <div id="pg"><button class="back" onclick="goBack()">‹ All units</button><h3 id="ut"></h3><div class="mode" id="md"></div><div class="card" id="tx"></div>
 <div class="ctl"><button onclick="step(-1)">⏮</button><button class="play" id="pl" onclick="tog()">▶</button><button onclick="step(1)">⏭</button></div>
-<div class="sp" id="sp"></div><div class="ar" id="ax"></div><div class="terms" id="tm"></div><p style="text-align:center;color:#6b7a75" id="pn"></p><div class="dl" id="dl"></div><audio id="au"></audio></div>
+<div class="sp" id="sp"></div><div class="ar" id="ax"></div><div class="terms" id="tm"></div><p style="text-align:center;color:#6b7a75" id="pn"></p><div class="dl" id="dl"></div><audio id="au"></audio></div><div id="lk"><div class="r"><span class="en" id="lke"></span><button id="lks" aria-label="Pronounce">🔊</button><button class="x" id="lkx" aria-label="Close">×</button></div><div class="am" id="lka"></div><div class="sr" id="lkr"></div></div>
 <script src="config.js"></script>
 <script>
 const BASE=(APP_CONFIG.PACK_BASE_URL.endsWith('/')?APP_CONFIG.PACK_BASE_URL:APP_CONFIG.PACK_BASE_URL+'/');
@@ -102,7 +109,7 @@ function refreshDl(){const k=Math.floor(i/PART),ok=have.has(key(curN,i+1,'en'));
  if(ok&&au.dataset.p!=String(i)+trk)setSrc();buildMode()}
 async function setSrc(){const f=key(curN,i+1,trk=='ar'?'ar':'en');const b=await getf(f);au.dataset.p=String(i)+trk;if(au.dataset.u)URL.revokeObjectURL(au.dataset.u);if(!b){au.removeAttribute('src');return}const u=URL.createObjectURL(b);au.dataset.u=u;au.src=u;au.playbackRate=trk=='ar'?1:rate;
  au.onended=()=>{if(mode=='both'&&trk=='en'&&hasAr(i)){trk='ar';setTimeout(async()=>{await setSrc();au.play()},800)}else pl.textContent='▶'}}
-function show(){const p=cur.pages[i];document.getElementById('ut').textContent=cur.title;document.getElementById('tx').textContent=p.text;
+function show(){const p=cur.pages[i];document.getElementById('ut').textContent=cur.title;renderWords(p.text);
  document.getElementById('pn').textContent=`Page ${i+1} of ${cur.pages.length}`;const ax=document.getElementById('ax');ax.textContent=p.ar_text;ax.style.display=mode!='en'?'block':'none';
  document.getElementById('tm').innerHTML='<b>Key terms to memorize</b>'+(cur.terms||[]).map(t=>`<div><span>${t.en}</span><span dir="rtl">${t.ar}</span></div>`).join('');
  trk=mode=='ar'&&hasAr(i)?'ar':'en';pl.textContent='▶';au.pause();au.dataset.p='';setSrc();refreshDl()}
@@ -120,5 +127,37 @@ const _home=home;
 home=function(x){if(x&&!(history.state&&history.state.reader))history.pushState({reader:1},'');return _home(x)};
 function goBack(){if(history.state&&history.state.reader)history.back();else _home(0)}
 addEventListener('popstate',()=>_home(0));
+</script>
+
+<script>
+/* Tap a word: speak it (en-US) and show its Arabic meaning. Book glossary first (offline), then an online dictionary as a fallback. */
+let GL={};fetch('glossary.json').then(r=>r.json()).then(j=>{GL=j}).catch(()=>{});
+let DC={};try{DC=JSON.parse(localStorage.getItem('dict')||'{}')}catch(e){}
+let WORDS=[],lkSel=null,lkTok=0;
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function renderWords(t){WORDS=[];const el=document.getElementById('tx');
+ el.innerHTML=esc(t).replace(/[A-Za-z][A-Za-z'’-]*/g,m=>{WORDS.push(m.toLowerCase().replace(/’/g,"'").replace(/^[-']+|[-']+$/g,''));return `<span class="w" data-i="${WORDS.length-1}">${m}</span>`});closeLk()}
+function speakEn(t){try{if(window.AndroidTTS){AndroidTTS.speak(t);return}}catch(e){}
+ if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}}
+function variants(w){const v=[w];if(w.endsWith('ies'))v.push(w.slice(0,-3)+'y');if(w.endsWith('es'))v.push(w.slice(0,-2));if(w.endsWith('s'))v.push(w.slice(0,-1));
+ if(w.endsWith('ied'))v.push(w.slice(0,-3)+'y');if(w.endsWith('ed')){v.push(w.slice(0,-2));v.push(w.slice(0,-1))}
+ if(w.endsWith('ing')){v.push(w.slice(0,-3));v.push(w.slice(0,-3)+'e')}if(w.endsWith('ly'))v.push(w.slice(0,-2));return v}
+function glossFind(i){const w=WORDS[i];
+ for(let n=4;n>=2;n--)for(let a=i-n+1;a<=i;a++){if(a<0||a+n>WORDS.length)continue;const ph=WORDS.slice(a,a+n);
+  for(const lv of variants(ph[n-1])){const k=[...ph.slice(0,-1),lv].join(' ');if(GL[k])return{en:k,ar:GL[k],src:'book'}}}
+ for(const v of variants(w))if(GL[v])return{en:v,ar:GL[v],src:'book'};return null}
+async function onlineTr(w){if(DC[w])return DC[w];const c=new AbortController();const t=setTimeout(()=>c.abort(),8000);
+ try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(w)+'&langpair=en|ar',{signal:c.signal});clearTimeout(t);const j=await r.json();
+  let a=j&&j.responseData&&j.responseData.translatedText;if(!a||/MYMEMORY|QUERY LENGTH/i.test(a)||j.quotaFinished)return null;a=a.split(/[,،]/).slice(0,3).join('، ').trim();if(!a)return null;DC[w]=a;try{localStorage.setItem('dict',JSON.stringify(DC))}catch(e){}return a}catch(e){clearTimeout(t);return null}}
+function closeLk(){const l=document.getElementById('lk');if(l)l.style.display='none';if(lkSel){lkSel.classList.remove('on');lkSel=null}lkTok++}
+async function lookup(sp){const i=+sp.dataset.i,w=WORDS[i];if(!w)return;if(lkSel)lkSel.classList.remove('on');lkSel=sp;sp.classList.add('on');
+ au.pause();pl.textContent='▶';const tok=++lkTok;
+ const l=document.getElementById('lk'),e=document.getElementById('lke'),a=document.getElementById('lka'),r=document.getElementById('lkr');
+ const g=glossFind(i);const word=g?g.en:w;e.textContent=word;l.style.display='block';speakEn(word);document.getElementById('lks').onclick=()=>speakEn(word);
+ if(g){a.textContent=g.ar;r.textContent='Meaning from the book glossary'}
+ else{a.textContent='…';r.textContent='';const o=await onlineTr(w);if(tok!=lkTok)return;
+  if(o){a.textContent=o;r.textContent='Online dictionary (may not fit the book context)'}else{a.textContent='لا يوجد معنى بدون إنترنت';r.textContent='Not in the book glossary. Connect to the internet for a general translation.'}}}
+document.getElementById('tx').addEventListener('click',e=>{const sp=e.target.closest('.w');if(sp)lookup(sp)});
+document.getElementById('lkx').onclick=closeLk;
 </script>
 </body></html>
