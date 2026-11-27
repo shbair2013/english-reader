@@ -137,19 +137,18 @@ let WORDS=[],lkSel=null,lkTok=0;
 const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function renderWords(t){WORDS=[];const el=document.getElementById('tx');
  el.innerHTML=esc(t).replace(/[A-Za-z][A-Za-z'’-]*/g,m=>{WORDS.push(m.toLowerCase().replace(/’/g,"'").replace(/^[-']+|[-']+$/g,''));return `<span class="w" data-i="${WORDS.length-1}">${m}</span>`});closeLk()}
-const AR=/[\u0600-\u06FF]/;
-function speakLang(t,lang){lang='en';if(AR.test(t))return;try{if(window.AndroidTTS){if(AndroidTTS.speakLang)AndroidTTS.speakLang(t,lang);else AndroidTTS.speak(t);return}}catch(e){}
+function speakLang(t,lang){lang=lang||'en';try{if(window.AndroidTTS){if(AndroidTTS.speakLang)AndroidTTS.speakLang(t,lang);else AndroidTTS.speak(t);return}}catch(e){}
  if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang=='ar'?'ar-SA':'en-US';u.rate=lang=='ar'?.85:.9;speechSynthesis.speak(u)}}
 function speakEn(t){speakLang(t,'en')}
 let toastT;function toast(m){let d=document.getElementById('ttsToast');if(!d){d=document.createElement('div');d.id='ttsToast';d.style.cssText='position:fixed;left:12px;right:12px;bottom:18px;background:#23302c;color:#fff;padding:12px 14px;border-radius:12px;font-size:14px;z-index:99;text-align:center;direction:rtl';document.body.appendChild(d)}d.textContent=m;d.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>d.style.display='none',5000)}
 window.ttsMissing=function(l){toast(l=='ar'?'لا يوجد صوت عربي مثبت في الهاتف. ثبّت صوتًا عربيًا من إعدادات تحويل النص إلى كلام (Google Text-to-speech).':'No English voice is installed. Install one in the phone text-to-speech settings.')};
-
+const AR=/[\u0600-\u06FF]/;
 function flash(el){if(!el)return;el.classList.add('tap');setTimeout(()=>el.classList.remove('tap'),700)}
 function wordAt(x,y){let r=null;if(document.caretRangeFromPoint)r=document.caretRangeFromPoint(x,y);else if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p){r=document.createRange();r.setStart(p.offsetNode,p.offset)}}
  if(!r||r.startContainer.nodeType!==3)return null;const t=r.startContainer.textContent;let o=r.startOffset;const W=/[\p{L}\p{M}'’-]/u;if(o>=t.length||!W.test(t[o])){if(o>0&&W.test(t[o-1]))o--;else return null}
  let a=o,b=o;while(a>0&&W.test(t[a-1]))a--;while(b<t.length&&W.test(t[b]))b++;return t.slice(a,b).replace(/^[-'’]+|[-'’]+$/g,'')}
-document.getElementById('tm').addEventListener('click',e=>{const sp=e.target.closest('span');if(!sp)return;const t=sp.textContent.trim();if(!t)return;if(sp.hasAttribute('dir')||AR.test(t))return;speakLang(t,'en');flash(sp)});
-document.addEventListener('click',e=>{if(e.target.closest('button,a,input,label,select,#lk,#tx,#tm,#md'))return;const w=wordAt(e.clientX,e.clientY);if(!w)return;if(AR.test(w))return;speakLang(w,'en')});
+document.getElementById('tm').addEventListener('click',e=>{const sp=e.target.closest('span');if(!sp)return;const t=sp.textContent.trim();if(!t)return;speakLang(t,sp.hasAttribute('dir')||AR.test(t)?'ar':'en');flash(sp)});
+document.addEventListener('click',e=>{if(e.target.closest('button,a,input,label,select,#lk,#tx,#tm,#md'))return;const w=wordAt(e.clientX,e.clientY);if(!w)return;speakLang(w,AR.test(w)?'ar':'en')});
 function variants(w){const v=[w];if(w.endsWith('ies'))v.push(w.slice(0,-3)+'y');if(w.endsWith('es'))v.push(w.slice(0,-2));if(w.endsWith('s'))v.push(w.slice(0,-1));
  if(w.endsWith('ied'))v.push(w.slice(0,-3)+'y');if(w.endsWith('ed')){v.push(w.slice(0,-2));v.push(w.slice(0,-1))}
  if(w.endsWith('ing')){v.push(w.slice(0,-3));v.push(w.slice(0,-3)+'e')}if(w.endsWith('ly'))v.push(w.slice(0,-2));return v}
